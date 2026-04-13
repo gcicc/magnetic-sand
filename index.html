@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+    <meta name="theme-color" content="#0d1117">
+    <meta name="description" content="Magnetic Sand - Iron filing field simulation. Place magnets, watch filings align.">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Magnetic Sand">
+    <link rel="manifest" href="manifest.json">
+    <link rel="icon" type="image/png" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==">
+    <link rel="apple-touch-icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==">
+    <title>Magnetic Sand</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            background: #0d1117;
+            color: #c9d1d9;
+            font-family: 'Inter', sans-serif;
+            overflow: hidden;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            background: #0d1117;
+            touch-action: none;
+        }
+
+        .ui-panel {
+            position: absolute;
+            background: rgba(22, 27, 34, 0.95);
+            border: 1px solid #30363d;
+            border-radius: 8px;
+            padding: 12px;
+            font-size: 13px;
+            backdrop-filter: blur(8px);
+            z-index: 100;
+        }
+
+        .controls {
+            position: absolute;
+            bottom: 16px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            justify-content: center;
+            max-width: 90%;
+        }
+
+        .btn {
+            background: #21262d;
+            border: 1px solid #30363d;
+            color: #c9d1d9;
+            padding: 8px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-family: 'Inter', sans-serif;
+            font-size: 12px;
+            font-weight: 500;
+            transition: all 0.2s ease;
+            white-space: nowrap;
+        }
+
+        .btn:active {
+            background: #30363d;
+            border-color: #c4a882;
+        }
+
+        .btn-primary {
+            background: #c4a882;
+            color: #0d1117;
+            border-color: #c4a882;
+        }
+
+        .btn-primary:active {
+            background: #b8956f;
+        }
+
+        .info-panel {
+            top: 16px;
+            left: 16px;
+            max-width: 280px;
+        }
+
+        .info-title {
+            font-family: 'Cormorant Garamond', serif;
+            font-size: 18px;
+            font-weight: 600;
+            margin-bottom: 8px;
+            color: #c4a882;
+        }
+
+        .info-text {
+            font-size: 12px;
+            line-height: 1.5;
+            color: #8b949e;
+            margin-bottom: 8px;
+        }
+
+        .stats {
+            position: absolute;
+            top: 16px;
+            right: 16px;
+            max-width: 200px;
+        }
+
+        .stat-row {
+            display: flex;
+            justify-content: space-between;
+            font-size: 12px;
+            color: #8b949e;
+            margin-bottom: 4px;
+        }
+
+        .stat-label {
+            font-weight: 500;
+        }
+
+        .stat-value {
+            color: #c4a882;
+            font-weight: 600;
+        }
+
+        .help-text {
+            position: absolute;
+            bottom: 100px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(22, 27, 34, 0.95);
+            border: 1px solid #30363d;
+            border-radius: 8px;
+            padding: 12px 16px;
+            max-width: 90%;
+            font-size: 12px;
+            color: #8b949e;
+            text-align: center;
+            backdrop-filter: blur(8px);
+            pointer-events: none;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        .help-text.visible {
+            opacity: 1;
+        }
+
+        .theme-selector {
+            display: flex;
+            gap: 4px;
+            margin-bottom: 8px;
+        }
+
+        .theme-btn {
+            width: 24px;
+            height: 24px;
+            border: 2px solid #30363d;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .theme-btn.active {
+            border-color: #c4a882;
+            transform: scale(1.1);
+        }
+
+        .theme-classic { background: linear-gradient(135deg, #0d1117 0%, #161b22 100%); }
+        .theme-blueprint { background: linear-gradient(135deg, #001f3f 0%, #003d7a 100%); }
+        .theme-gold { background: linear-gradient(135deg, #1a1410 0%, #2d1f1a 100%); }
+        .theme-xray { background: linear-gradient(135deg, #001a00 0%, #003300 100%); }
+
+        .hidden {
+            display: none;
+        }
+
+        @media (max-width: 480px) {
+            .info-panel {
+                max-width: 240px;
+                font-size: 12px;
+            }
+            .controls {
+                bottom: 12px;
+                gap: 4px;
+            }
+            .btn {
+                padding: 6px 10px;
+                font-size: 11px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <canvas id="canvas"></canvas>
+
+    <div class="info-panel ui-panel">
+        <div class="info-title">Magnetic Sand</div>
+        <div class="info-text" id="helpText">Tap to place magnets. Drag to move. Double-tap to flip polarity.</div>
+        <div class="theme-selector" id="themeSelector"></div>
+    </div>
+
+    <div class="stats ui-panel">
+        <div class="stat-row">
+            <span class="stat-label">Magnets:</span>
+            <span class="stat-value" id="magnetCount">0/6</span>
+        </div>
+        <div class="stat-row">
+            <span class="stat-label">Particles:</span>
+            <span class="stat-value" id="particleCount">0</span>
+        </div>
+        <div class="stat-row">
+            <span class="stat-label">FPS:</span>
+            <span class="stat-value" id="fpsCounter">60</span>
+        </div>
+    </div>
+
+    <div class="controls" id="controls">
+        <button class="btn" onclick="app.preset('single')">Single</button>
+        <button class="btn" onclick="app.preset('dipole')">Dipole</button>
+        <button class="btn" onclick="app.preset('repel')">Repel</button>
+        <button class="btn" onclick="app.preset('quad')">Quad</button>
+        <button class="btn" onclick="app.preset('ring')">Ring</button>
+        <button class="btn" id="toggleFieldLines">Field Lines</button>
+        <button class="btn btn-primary" onclick="app.clear()">Clear</button>
+    </div>
+
+    <div class="help-text" id="helpToast"></div>
+
+    <script>
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('sw.js').catch(err => console.log('SW registration failed'));
+        }
+
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d', { alpha: false });
+
+        function resizeCanvas() {
+            canvas.width = window.innerWidth * devicePixelRatio;
+            canvas.height = window.innerHeight * devicePixelRatio;
+            ctx.scale(devicePixelRatio, devicePixelRatio);
+        }
+        resizeCanvas();
+        window.addEventListener('resize', resizeCanvas);
+
+        // Themes
+        const themes = {
+            classic: { bg: '#0d1117', filing: '#7a8a99', pole: '#c4a882', north: '#ff6b6b', south: '#4ecdc4' },
+            blueprint: { bg: '#001f3f', filing: '#ffffff', pole: '#c4a882', north: '#ff6b6b', south: '#4ecdc4' },
+            gold: { bg: '#1a1410', filing: '#d4a574', pole: '#c4a882', north: '#ff8c42', south: '#6a5acd' },
+            xray: { bg: '#001a00', filing: '#00ff00', pole: '#c4a882', north: '#ff6b6b', south: '#00ffff' }
+        };
+
+        let currentTheme = 'classic';
+        const app = {
+            magnets: [],
+            particles: [],
+            showFieldLines: false,
+            particleCount: 6000,
+            selectedMagnet: null,
+            dragOffset: { x: 0, y: 0 },
+            lastTouchTime: 0,
+            lastTouchPos: { x: 0, y: 0 },
+            doubleTapTimeout: null,
+            shakeThreshold: 50,
+            lastAccel: { x: 0, y: 0 },
+
+            init() {
+                this.initParticles();
+                this.setupControls();
+                this.setupThemes();
+                this.animate();
+
+                // Accelerometer for shake
+                if (window.DeviceMotionEvent) {
+                    window.addEventListener('devicemotion', e => {
+                        const accel = e.acceleration;
+                        if (Math.hypot(accel.x, accel.y, accel.z) > this.shakeThreshold) {
+                            this.scatter();
+                        }
+                    });
+                }
+
+                // Prevent scrolling
+                document.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
+
+                // Wake lock
+                if ('wakeLock' in navigator) {
+                    navigator.wakeLock.request('screen').catch(() => {});
+                }
+            },
+
+            initParticles() {
+                const w = window.innerWidth;
+                const h = window.innerHeight;
+                this.particles = [];
+                for (let i = 0; i < this.particleCount; i++) {
+                    this.particles.push({
+                        x: Math.random() * w,
+                        y: Math.random() * h,
+                        angle: Math.random() * Math.PI * 2,
+                        vx: 0,
+                        vy: 0
+                    });
+                }
+            },
+
+            scatter() {
+                const w = window.innerWidth;
+                const h = window.innerHeight;
+                this.particles.forEach(p => {
+                    p.x = Math.random() * w;
+                    p.y = Math.random() * h;
+                    p.angle = Math.random() * Math.PI * 2;
+                });
+            },
+
+            addMagnet(x, y, strength = 1, polarity = 1) {
+                if (this.magnets.length < 6) {
+                    this.magnets.push({
+                        x, y, strength, polarity, selected: false
+                    });
+                    return true;
+                }
+                return false;
+            },
+
+            removeMagnet(idx) {
+                this.magnets.splice(idx, 1);
+            },
+
+            flipMagnet(idx) {
+                this.magnets[idx].polarity *= -1;
+            },
+
+            magneticField(x, y) {
+                let bx = 0, by = 0;
+                const mu0 = 0.001; // Scaled for performance
+
+                this.magnets.forEach(mag => {
+                    const dx = x - mag.x;
+                    const dy = y - mag.y;
+                    const r2 = dx * dx + dy * dy;
+                    if (r2 < 1) return; // Avoid singularity
+
+                    const r = Math.sqrt(r2);
+                    const r5 = r2 * r2 * r;
+                    const r3 = r2 * r;
+
+                    // m·r (dot product)
+                    const mr = (mag.strength * mag.polarity) * (dx * 1 + dy * 0); // 2D dipole moment: (1, 0)
+
+                    // B = (3(m·r)r/r^5 - m/r^3)
+                    const term1 = (3 * mr / r5);
+                    bx += term1 * dx - (mag.strength * mag.polarity / r3);
+                    by += term1 * dy;
+                });
+
+                return { bx, by };
+            },
+
+            updateParticles() {
+                const w = window.innerWidth;
+                const h = window.innerHeight;
+                const damping = 0.92;
+                const alignment = 0.15;
+                const drift = 0.08;
+
+                this.particles.forEach(p => {
+                    const field = this.magneticField(p.x, p.y);
+                    const fieldMag = Math.hypot(field.bx, field.by);
+
+                    if (fieldMag > 0.01) {
+                        // Align to field
+                        const targetAngle = Math.atan2(field.by, field.bx);
+                        let da = targetAngle - p.angle;
+                        if (da > Math.PI) da -= Math.PI * 2;
+                        if (da < -Math.PI) da += Math.PI * 2;
+                        p.angle += da * alignment;
+
+                        // Drift toward poles (weak attraction to high field)
+                        const driftForce = Math.min(fieldMag * drift, 2);
+                        p.vx += (field.bx / (fieldMag + 0.1)) * driftForce;
+                        p.vy += (field.by / (fieldMag + 0.1)) * driftForce;
+                    }
+
+                    // Damping
+                    p.vx *= damping;
+                    p.vy *= damping;
+
+                    // Update position
+                    p.x += p.vx;
+                    p.y += p.vy;
+
+                    // Boundary wrap
+                    if (p.x < 0) p.x += w;
+                    if (p.x > w) p.x -= w;
+                    if (p.y < 0) p.y += h;
+                    if (p.y > h) p.y -= h;
+                });
+            },
+
+            drawParticles() {
+                const theme = themes[currentTheme];
+                ctx.strokeStyle = theme.filing;
+                ctx.lineWidth = 1.5;
+                ctx.lineCap = 'round';
+
+                this.particles.forEach(p => {
+                    const len = 6;
+                    const x1 = p.x + Math.cos(p.angle) * len / 2;
+                    const y1 = p.y + Math.sin(p.angle) * len / 2;
+                    const x2 = p.x - Math.cos(p.angle) * len / 2;
+                    const y2 = p.y - Math.sin(p.angle) * len / 2;
+                    ctx.beginPath();
+                    ctx.moveTo(x1, y1);
+                    ctx.lineTo(x2, y2);
+                    ctx.stroke();
+                });
+            },
+
+            drawFieldLines() {
+                const theme = themes[currentTheme];
+                const w = window.innerWidth;
+                const h = window.innerHeight;
+                const spacing = 20;
+
+                ctx.strokeStyle = theme.pole + '40'; // Semi-transparent
+                ctx.lineWidth = 1;
+
+                for (let y = 0; y < h; y += spacing) {
+                    for (let x = 0; x < w; x += spacing) {
+                        const field = this.magneticField(x, y);
+                        const mag = Math.hypot(field.bx, field.by);
+                        if (mag > 0.01) {
+                            const len = 8;
+                            const angle = Math.atan2(field.by, field.bx);
+                            ctx.beginPath();
+                            ctx.moveTo(x - Math.cos(angle) * len / 2, y - Math.sin(angle) * len / 2);
+                            ctx.lineTo(x + Math.cos(angle) * len / 2, y + Math.sin(angle) * len / 2);
+                            ctx.stroke();
+                        }
+                    }
+                }
+            },
+
+            drawMagnets() {
+                const theme = themes[currentTheme];
+                this.magnets.forEach((mag, idx) => {
+                    const size = 18;
+                    const northColor = mag.polarity > 0 ? theme.north : theme.south;
+                    const southColor = mag.polarity > 0 ? theme.south : theme.north;
+
+                    // North pole (top)
+                    ctx.fillStyle = northColor;
+                    ctx.fillRect(mag.x - size / 2, mag.y - size / 2, size, size / 2);
+
+                    // South pole (bottom)
+                    ctx.fillStyle = southColor;
+                    ctx.fillRect(mag.x - size / 2, mag.y, size, size / 2);
+
+                    // Border
+                    ctx.strokeStyle = theme.pole;
+                    ctx.lineWidth = 2;
+                    ctx.strokeRect(mag.x - size / 2, mag.y - size / 2, size, size);
+
+                    // Label
+                    ctx.fillStyle = '#fff';
+                    ctx.font = '11px Inter';
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText(mag.polarity > 0 ? 'N' : 'S', mag.x, mag.y - 8);
+                    ctx.fillText(mag.polarity > 0 ? 'S' : 'N', mag.x, mag.y + 8);
+
+                    // Selection highlight
+                    if (mag.selected) {
+                        ctx.strokeStyle = theme.pole;
+                        ctx.lineWidth = 3;
+                        ctx.beginPath();
+                        ctx.arc(mag.x, mag.y, size / 2 + 6, 0, Math.PI * 2);
+                        ctx.stroke();
+                    }
+                });
+            },
+
+            animate() {
+                const theme = themes[currentTheme];
+                ctx.fillStyle = theme.bg;
+                ctx.fillRect(0, 0, canvas.width / devicePixelRatio, canvas.height / devicePixelRatio);
+
+                this.updateParticles();
+                this.drawParticles();
+
+                if (this.showFieldLines) {
+                    this.drawFieldLines();
+                }
+
+                this.drawMagnets();
+
+                // Update UI
+                document.getElementById('magnetCount').textContent = `${this.magnets.length}/6`;
+                document.getElementById('particleCount').textContent = this.particleCount.toLocaleString();
+
+                requestAnimationFrame(() => this.animate());
+            },
+
+            setupControls() {
+                canvas.addEventListener('pointerdown', e => this.handlePointerDown(e));
+                canvas.addEventListener('pointermove', e => this.handlePointerMove(e));
+                canvas.addEventListener('pointerup', e => this.handlePointerUp(e));
+            },
+
+            handlePointerDown(e) {
+                const rect = canvas.getBoundingClientRect();
+                const x = (e.clientX - rect.left) / devicePixelRatio;
+                const y = (e.clientY - rect.top) / devicePixelRatio;
+
+                // Check if tapping on existing magnet
+                let tappedMagnet = -1;
+                for (let i = 0; i < this.magnets.length; i++) {
+                    const dx = this.magnets[i].x - x;
+                    const dy = this.magnets[i].y - y;
+                    if (Math.hypot(dx, dy) < 20) {
+                        tappedMagnet = i;
+                        break;
+                    }
+                }
+
+                const now = Date.now();
+                const isDoubleTap = tappedMagnet === this.selectedMagnet && (now - this.lastTouchTime) < 300;
+
+                if (tappedMagnet >= 0) {
+                    this.selectedMagnet = tappedMagnet;
+                    this.magnets[tappedMagnet].selected = true;
+                    this.dragOffset.x = this.magnets[tappedMagnet].x - x;
+                    this.dragOffset.y = this.magnets[tappedMagnet].y - y;
+
+                    if (isDoubleTap) {
+                        this.flipMagnet(tappedMagnet);
+                        clearTimeout(this.doubleTapTimeout);
+                        this.doubleTapTimeout = null;
+                    } else {
+                        this.doubleTapTimeout = setTimeout(() => {
+                            this.doubleTapTimeout = null;
+                        }, 300);
+                    }
+                } else {
+                    // Clear selection
+                    this.magnets.forEach(m => m.selected = false);
+                    this.selectedMagnet = null;
+
+                    // Long press handler
+                    const longPressTimer = setTimeout(() => {
+                        // Delete magnet on long press (not used in this context)
+                    }, 500);
+
+                    e.target.addEventListener('pointerup', () => clearTimeout(longPressTimer), { once: true });
+
+                    // Add new magnet on tap
+                    if (this.addMagnet(x, y)) {
+                        this.showToast('Magnet placed');
+                    } else {
+                        this.showToast('Max 6 magnets');
+                    }
+                }
+
+                this.lastTouchTime = now;
+                this.lastTouchPos = { x, y };
+            },
+
+            handlePointerMove(e) {
+                if (this.selectedMagnet !== null) {
+                    const rect = canvas.getBoundingClientRect();
+                    const x = (e.clientX - rect.left) / devicePixelRatio;
+                    const y = (e.clientY - rect.top) / devicePixelRatio;
+
+                    this.magnets[this.selectedMagnet].x = x + this.dragOffset.x;
+                    this.magnets[this.selectedMagnet].y = y + this.dragOffset.y;
+
+                    // Clamp to bounds
+                    const w = window.innerWidth;
+                    const h = window.innerHeight;
+                    this.magnets[this.selectedMagnet].x = Math.max(10, Math.min(w - 10, this.magnets[this.selectedMagnet].x));
+                    this.magnets[this.selectedMagnet].y = Math.max(10, Math.min(h - 10, this.magnets[this.selectedMagnet].y));
+                }
+            },
+
+            handlePointerUp(e) {
+                // Long press to delete
+                if (this.selectedMagnet !== null) {
+                    const now = Date.now();
+                    if (now - this.lastTouchTime > 500) {
+                        this.removeMagnet(this.selectedMagnet);
+                        this.showToast('Magnet deleted');
+                        this.selectedMagnet = null;
+                    }
+                }
+            },
+
+            showToast(text) {
+                const toast = document.getElementById('helpToast');
+                toast.textContent = text;
+                toast.classList.add('visible');
+                setTimeout(() => toast.classList.remove('visible'), 2000);
+            },
+
+            preset(name) {
+                this.clear();
+                const w = window.innerWidth;
+                const h = window.innerHeight;
+                const cx = w / 2;
+                const cy = h / 2;
+
+                switch (name) {
+                    case 'single':
+                        this.addMagnet(cx, cy, 1, 1);
+                        break;
+                    case 'dipole':
+                        this.addMagnet(cx - 80, cy, 1, 1);
+                        this.addMagnet(cx + 80, cy, 1, -1);
+                        break;
+                    case 'repel':
+                        this.addMagnet(cx - 80, cy, 1, 1);
+                        this.addMagnet(cx + 80, cy, 1, 1);
+                        break;
+                    case 'quad':
+                        const d = 60;
+                        this.addMagnet(cx - d, cy - d, 0.8, 1);
+                        this.addMagnet(cx + d, cy - d, 0.8, -1);
+                        this.addMagnet(cx + d, cy + d, 0.8, 1);
+                        this.addMagnet(cx - d, cy + d, 0.8, -1);
+                        break;
+                    case 'ring':
+                        for (let i = 0; i < 6; i++) {
+                            const angle = (i / 6) * Math.PI * 2;
+                            const x = cx + Math.cos(angle) * 80;
+                            const y = cy + Math.sin(angle) * 80;
+                            const polarity = i % 2 ? 1 : -1;
+                            this.addMagnet(x, y, 0.7, polarity);
+                        }
+                        break;
+                }
+                this.showToast(`Loaded: ${name}`);
+            },
+
+            clear() {
+                this.magnets = [];
+                this.selectedMagnet = null;
+            },
+
+            setupThemes() {
+                const selector = document.getElementById('themeSelector');
+                Object.keys(themes).forEach(name => {
+                    const btn = document.createElement('button');
+                    btn.className = `theme-btn theme-${name}`;
+                    if (name === currentTheme) btn.classList.add('active');
+                    btn.onclick = () => this.switchTheme(name);
+                    selector.appendChild(btn);
+                });
+            },
+
+            switchTheme(name) {
+                currentTheme = name;
+                document.querySelectorAll('.theme-btn').forEach(b => b.classList.remove('active'));
+                document.querySelector(`.theme-${name}`).classList.add('active');
+            }
+        };
+
+        // Field lines toggle
+        document.getElementById('toggleFieldLines').addEventListener('click', () => {
+            app.showFieldLines = !app.showFieldLines;
+            const btn = document.getElementById('toggleFieldLines');
+            btn.style.background = app.showFieldLines ? '#c4a882' : '#21262d';
+            btn.style.color = app.showFieldLines ? '#0d1117' : '#c9d1d9';
+        });
+
+        // FPS counter
+        let lastTime = performance.now();
+        let frameCount = 0;
+        setInterval(() => {
+            document.getElementById('fpsCounter').textContent = Math.round(frameCount / 0.25);
+            frameCount = 0;
+        }, 250);
+
+        const originalAnimate = app.animate.bind(app);
+        app.animate = function() {
+            frameCount++;
+            originalAnimate();
+        };
+
+        app.init();
+    </script>
+</body>
+</html>
